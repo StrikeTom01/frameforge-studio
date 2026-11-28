@@ -1,0 +1,22 @@
+{
+  "generation_submitted": false,
+  "effective_total_rmb": 0.266865082939266,
+  "max_effective_total_rmb": 0.33709274999999994,
+  "required_freeze_rmb": 0.297792,
+  "billing_mode": "token_metered",
+  "param_adjustments": [
+    {
+      "param": "resolution",
+      "requested": "1K",
+      "applied": null,
+      "reason": "tier_in_shape_param"
+    },
+    {
+      "param": "size",
+      "requested": null,
+      "applied": "1K",
+      "reason": "tier_in_shape_param"
+    }
+  ],
+  "normalized_params": null
+}

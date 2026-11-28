@@ -1,0 +1,38 @@
+# Runtime data and credentials
+.env
+.env.*
+!.env.example
+data/
+secrets/
+*.dpapi
+*.pem
+*.key
+*.pfx
+*.p12
+*.sqlite*
+*.db
+# Dependencies and generated files
+.venv/
+venv/
+node_modules/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+frontend/dist/
+frontend/dist-qa/
+frontend/.vite/
+**/test-results/
+**/playwright-report/
+**/*-artifacts/
+**/evidence/
+*.log
+*.zip
+.DS_Store
+
+# Only reviewed, sanitized contract fixtures are public.
+!docs/canvas-plan-20261121/evidence/
+docs/canvas-plan-20261121/evidence/*
+!docs/canvas-plan-20261121/evidence/image-live-first-result-shape.json
+!docs/canvas-plan-20261121/evidence/image-dry-run-fields.json
+!docs/canvas-plan-20261121/evidence/image-live-pricing-safe.json
+!docs/canvas-plan-20261121/evidence/image-live-pricing-normalized-safe.json

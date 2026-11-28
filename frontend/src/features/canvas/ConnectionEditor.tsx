@@ -1,0 +1,9 @@
+import { useState } from 'react';
+import type { GraphDraft, GraphEdge, NodeSpec } from './commands';
+export function ConnectionEditor({graph,registry,disabled,onConnect}:{graph:GraphDraft;registry:NodeSpec[];disabled:boolean;onConnect:(edge:GraphEdge)=>void}){
+ const [source,setSource]=useState(''),[target,setTarget]=useState(''),[out,setOut]=useState(''),[input,setInput]=useState('');
+ const outputs=registry.find(t=>t.type===graph.nodes.find(n=>n.id===source)?.type)?.outputs??[];
+ const inputs=registry.find(t=>t.type===graph.nodes.find(n=>n.id===target)?.type)?.inputs??[];
+ const options=graph.nodes.map(n=><option key={n.id} value={n.id}>{registry.find(t=>t.type===n.type)?.label??n.type} · {n.id.slice(0,6)}</option>);
+ return <details className="dag-connect-editor"><summary>选择端口建立连接</summary><fieldset disabled={disabled}><label>来源节点<select aria-label="连接来源节点" value={source} onChange={e=>{setSource(e.target.value);setOut('');}}><option value="">选择来源</option>{options}</select></label><label>输出端口<select aria-label="连接输出端口" value={out} onChange={e=>setOut(e.target.value)}><option value="">选择输出</option>{outputs.map(p=><option key={p.id} value={p.id}>{p.label??p.id} · {p.type}</option>)}</select></label><label>目标节点<select aria-label="连接目标节点" value={target} onChange={e=>{setTarget(e.target.value);setInput('');}}><option value="">选择目标</option>{options}</select></label><label>输入端口<select aria-label="连接输入端口" value={input} onChange={e=>setInput(e.target.value)}><option value="">选择输入</option>{inputs.map(p=><option key={p.id} value={p.id}>{p.label??p.id} · {p.type}</option>)}</select></label><button disabled={!source||!target||!out||!input} onClick={()=>onConnect({id:crypto.randomUUID(),source,target,source_port:out,target_port:input,order:graph.edges.filter(e=>e.target===target&&e.target_port===input).length})}>建立连接</button></fieldset></details>;
+}

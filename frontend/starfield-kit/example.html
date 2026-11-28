@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FrameForge Night Sky</title>
+<link rel="stylesheet" href="./starfield.css">
+<style>
+html,body{margin:0;min-height:100%;background:#03050b;color:#dce5f2;font-family:system-ui,sans-serif}
+main{position:relative;z-index:1;min-height:100svh;display:grid;place-items:center;padding:32px;box-sizing:border-box}
+section{max-width:440px;padding:28px;background:rgb(17 26 45 / .10);border:1px solid #9db8e522;border-radius:16px;backdrop-filter:blur(3px)}
+h1{font-size:24px;font-weight:500;letter-spacing:.04em;margin:0 0 12px}p{font-size:14px;color:#a3b2c8;line-height:1.8;margin:0}
+</style>
+</head>
+<body>
+<div id="sky" class="frameforge-starfield" aria-hidden="true"></div>
+<main><section><h1>Night Sky</h1><p>缓慢流转的全屏星空。移动鼠标观察远近星层的视差。</p></section></main>
+<script src="./starfield.umd.js"></script>
+<script>window.nightSky=FrameForgeStarfield.mountStarfield(document.getElementById('sky'), {parallax:0.065, followSeconds:0.75});</script>
+</body>
+</html>

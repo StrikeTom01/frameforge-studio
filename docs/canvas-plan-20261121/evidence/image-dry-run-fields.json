@@ -1,0 +1,38 @@
+{
+  "request": {
+    "model_id": "minimax-h3-image",
+    "modality": "image",
+    "operation": "generate",
+    "params": {
+      "prompt": "Synthetic test: a simple geometric blue robot, white background, front view, no text.",
+      "aspect_ratio": "1:1",
+      "resolution": "1K",
+      "count": 1,
+      "mode": "text-to-image"
+    }
+  },
+  "response_fields": [
+    "object",
+    "model",
+    "modality",
+    "would_call_vendor",
+    "requested_strategy",
+    "wire",
+    "warnings",
+    "reference_prep_skipped",
+    "reference_prep_note"
+  ],
+  "nested_fields": {
+    "wire": [
+      "vendor",
+      "group",
+      "upstream_model",
+      "channel_id",
+      "candidate_type",
+      "method",
+      "url",
+      "headers",
+      "body"
+    ]
+  }
+}

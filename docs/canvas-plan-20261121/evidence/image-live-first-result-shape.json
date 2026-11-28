@@ -1,0 +1,69 @@
+{
+  "status": "completed",
+  "is_final": true,
+  "response_shape": {
+    "billing": {
+      "actual_cost_credits": 0,
+      "actual_cost_micro_usd": 0,
+      "credits_per_usd": 7.2,
+      "vendor": "string"
+    },
+    "cdn_pending": false,
+    "channel_id": "string",
+    "created_at": "string",
+    "data": [
+      {
+        "type": "string",
+        "url": "string"
+      }
+    ],
+    "delivery_contract_version": 1,
+    "delivery_provenance": {
+      "client_request_id": "string",
+      "generation_params": {
+        "aspect_ratio": "string",
+        "count": 1,
+        "mode": "string",
+        "resolution": "string"
+      },
+      "prompt": "string",
+      "reference_inputs": null,
+      "request_id": "string"
+    },
+    "duration_seconds": 28,
+    "freeze_id": "string",
+    "id": "string",
+    "image_url": "string",
+    "is_final": true,
+    "model": "string",
+    "output": {
+      "type": "string",
+      "url": "string"
+    },
+    "output_url": "string",
+    "progress": 100,
+    "progress_available": true,
+    "request_size": "string",
+    "result": {
+      "images": [
+        {
+          "creation_task_id": "string",
+          "original_url": "string",
+          "thumbnail_url": "string",
+          "url": "string"
+        }
+      ]
+    },
+    "result_type": "string",
+    "result_url": "string",
+    "stage": "string",
+    "stage_message": "string",
+    "status": "string",
+    "type": "string",
+    "updated_at": "string",
+    "url": "string",
+    "user_id": "string",
+    "vendor": "string"
+  },
+  "_public_fixture_note": "Sanitized structural regression fixture; billing amounts replaced with synthetic zero. Not a live generation result."
+}

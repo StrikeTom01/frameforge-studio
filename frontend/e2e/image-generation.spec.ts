@@ -1,0 +1,73 @@
+import {test,expect} from '@playwright/test';
+import {createHash} from 'node:crypto';
+test.beforeEach(async({page,context})=>{const errors:string[]=[],external:string[]=[];page.on('pageerror',e=>errors.push(e.message));await context.route('**/*',route=>{if(new URL(route.request().url()).origin!=='http://127.0.0.1:8793'){external.push(route.request().url());return route.abort();}return route.continue();});(page as any).__imageQa={errors,external};});
+test.afterEach(async({page})=>{expect((page as any).__imageQa.errors).toEqual([]);expect((page as any).__imageQa.external).toEqual([]);});
+test('real UI image candidate, explicit adoption, identity reference and reload',async({page,request,context},info)=>{
+ expect(await(await request.get('/api/qa-isolation')).json()).toEqual({suite:'image-c11',temporary_data:true,external_network:false});
+ const initial=await(await request.get('/api/qa-events')).json();
+ const errors:string[]=[],external:string[]=[];page.on('pageerror',e=>errors.push(e.message));
+ await context.route('**/*',route=>{if(new URL(route.request().url()).origin!=='http://127.0.0.1:8793'){external.push(route.request().url());return route.abort();}return route.continue();});
+ const p=await(await request.post('/api/projects',{data:{title:'IMAGE FIXTURE 非AI',concept:'几何机器人三视图功能验证'}})).json();
+ await page.addInitScript(id=>localStorage.setItem('frameforge:session',JSON.stringify({view:'studio',projectId:id,tab:'design'})),p.id);
+ await page.goto('/');await page.getByLabel('创建角色名称',{exact:true}).fill('机器人 FIXTURE');await page.getByRole('button',{name:'新建角色',exact:true}).click();
+ const panel=page.getByTestId('image-generation-panel');await expect(panel).toBeVisible();
+ await panel.getByLabel('图像画面描述',{exact:true}).fill('蓝色立方体机器人，白色背景，完整全身。');
+ await panel.getByRole('button',{name:'智能生成',exact:true}).click();
+ await expect(panel.getByLabel('图片生成确认')).toBeVisible();
+ expect((await(await request.get('/api/qa-events')).json()).orders).toBe(initial.orders);
+ await panel.getByLabel('确认本次费用',{exact:true}).check();await panel.getByRole('button',{name:'确认生成',exact:true}).click();
+ await panel.getByRole('button',{name:'刷新原任务',exact:true}).click();
+ const adopt=panel.getByRole('button',{name:'采用为新版本',exact:true});await expect(adopt).toBeEnabled({timeout:20000});
+ const candidate=panel.locator('.image-candidates img');await expect(candidate).toBeVisible();
+ expect(await candidate.evaluate((el:HTMLImageElement)=>el.complete&&el.naturalWidth===512)).toBe(true);
+ let catalog=await(await request.get(`/api/projects/${p.id}/visual-assets`)).json();expect(catalog.entities[0].versions).toHaveLength(0);
+ await adopt.click();await expect(panel.getByText(/已采用为 V1/)).toBeVisible();
+ catalog=await(await request.get(`/api/projects/${p.id}/visual-assets`)).json();const v1=catalog.entities[0].versions[0];expect(v1.approved).toBe(false);expect(v1.slots.front).toBeTruthy();
+ const bytes=await(await request.get(v1.slot_assets.front.url)).body();expect(createHash('sha256').update(bytes).digest('hex')).toBe(v1.slot_assets.front.sha256);
+ await panel.getByLabel('生成视图',{exact:true}).selectOption('side_right');
+ await expect(panel.getByText(/已固定.*V1.*正面/)).toBeVisible();
+ await panel.getByRole('button',{name:'智能生成',exact:true}).click();await expect(panel.getByLabel('图片生成确认')).toBeVisible();
+ await panel.getByLabel('确认本次费用',{exact:true}).check();await panel.getByLabel('将上述参考图发送给所选模型服务',{exact:true}).check();
+ await panel.getByRole('button',{name:'确认生成',exact:true}).click();await panel.getByRole('button',{name:'刷新原任务',exact:true}).click();
+ await expect(adopt).toBeEnabled({timeout:20000});await adopt.click();await expect(panel.getByText(/已采用为 V2/)).toBeVisible();
+ catalog=await(await request.get(`/api/projects/${p.id}/visual-assets`)).json();const [v2,old]=catalog.entities[0].versions;expect(old.slots).toEqual(v1.slots);expect(v2.slots.front).toBe(v1.slots.front);expect(v2.slots.side_right).toBeTruthy();expect(v2.approved).toBe(false);
+ await panel.getByLabel('生成视图',{exact:true}).selectOption('back');
+ await panel.getByRole('button',{name:'智能生成',exact:true}).click();await panel.getByLabel('确认本次费用',{exact:true}).check();await panel.getByLabel('将上述参考图发送给所选模型服务',{exact:true}).check();await panel.getByRole('button',{name:'确认生成',exact:true}).click();await panel.getByRole('button',{name:'刷新原任务',exact:true}).click();await expect(adopt).toBeEnabled({timeout:20000});await adopt.click();await expect(panel.getByText(/已采用为 V3/)).toBeVisible();
+ catalog=await(await request.get(`/api/projects/${p.id}/visual-assets`)).json();const v3=catalog.entities[0].versions[0];expect(v3.slots.front).toBe(v1.slots.front);expect(v3.slots.side_right).toBe(v2.slots.side_right);expect(v3.slots.back).toBeTruthy();
+ for(const slot of ['front','side_right','back']){const a=v3.slot_assets[slot];const bytes=await(await request.get(a.url)).body();expect(createHash('sha256').update(bytes).digest('hex')).toBe(a.sha256);const img=page.getByTestId(`view-${slot}`).locator('img');await expect(img).toBeVisible();expect(await img.evaluate((el:HTMLImageElement)=>el.complete&&el.naturalWidth===512)).toBe(true);}
+ await page.getByRole('button',{name:'确认并锁定版本',exact:true}).click();await expect(page.getByText('已锁定当前版本，可在分镜中选用。')).toBeVisible();
+ const evidence=await(await request.get('/api/qa-events')).json();expect(evidence.orders).toBe(initial.orders+3);expect(evidence.uploads).toBe(initial.uploads+1);expect(evidence.blocked).toEqual([]);
+ const submits=evidence.events.filter((e:any)=>e.type==='submit').slice(initial.orders);expect(submits[1].payload.params.images).toHaveLength(1);expect(submits[1].payload.modality).toBe('image');
+ await page.reload();await page.getByRole('button',{name:'机器人 FIXTURE',exact:true}).click();await expect(page.getByLabel('查看资产版本')).toHaveValue(v3.id);
+ expect((await(await request.get('/api/qa-events')).json()).orders).toBe(initial.orders+3);expect(errors).toEqual([]);expect(external).toEqual([]);
+ await info.attach('image-chain-evidence',{body:JSON.stringify({fixture:true,ai_quality_verified:false,evidence,versions:[v3.id,v2.id,v1.id],front_sha:v1.slot_assets.front.sha256}),contentType:'application/json'});
+ await page.screenshot({path:info.outputPath('image-candidate-versions.png'),fullPage:true});
+});
+
+test('lost browser response is recovered by original request after reload, no second order',async({page,request})=>{
+ expect((await(await request.get('/api/qa-isolation')).json()).temporary_data).toBe(true);
+ const before=(await(await request.get('/api/qa-events')).json()).orders;
+ const p=await(await request.post('/api/projects',{data:{title:'IMAGE RESPONSE FIXTURE',concept:'Lost response test'}})).json();
+ await page.addInitScript(id=>localStorage.setItem('frameforge:session',JSON.stringify({view:'studio',projectId:id,tab:'design'})),p.id);
+ await page.goto('/');await page.getByLabel('创建角色名称',{exact:true}).fill('响应恢复');await page.getByRole('button',{name:'新建角色',exact:true}).click();
+ const panel=page.getByTestId('image-generation-panel');await panel.getByLabel('图像画面描述').fill('几何角色正面');
+ await panel.getByRole('button',{name:'智能生成',exact:true}).click();await panel.getByLabel('确认本次费用',{exact:true}).check();
+ await page.route(`**/projects/${p.id}/visual-assets/image-tasks`,async route=>{await route.fetch();await route.abort('failed');},{times:1});
+ await panel.getByRole('button',{name:'确认生成',exact:true}).click();await expect(panel.getByText(/正在核对原请求/)).toBeVisible();
+ await page.reload();await page.getByRole('button',{name:'响应恢复',exact:true}).click();await expect(panel.getByText('已找回原任务，没有再次提交。')).toBeVisible();
+ expect((await(await request.get('/api/qa-events')).json()).orders).toBe(before+1);
+ expect((await(await request.get(`/api/projects/${p.id}/generation-tasks`)).json()).tasks).toHaveLength(1);
+});
+
+test('accepted image order with missing receipt remains reconciliation_required, no retry UI',async({page,request})=>{
+ expect((await(await request.get('/api/qa-isolation')).json()).temporary_data).toBe(true);
+ const before=(await(await request.get('/api/qa-events')).json()).orders;
+ const p=await(await request.post('/api/projects',{data:{title:'IMAGE UNKNOWN FIXTURE',concept:'Unknown order test'}})).json();
+ await page.addInitScript(id=>localStorage.setItem('frameforge:session',JSON.stringify({view:'studio',projectId:id,tab:'design'})),p.id);
+ await page.goto('/');await page.getByLabel('创建角色名称',{exact:true}).fill('未知订单');await page.getByRole('button',{name:'新建角色',exact:true}).click();
+ const panel=page.getByTestId('image-generation-panel');await panel.getByLabel('图像画面描述').fill('SIMULATE_RECEIPT_LOSS');
+ await panel.getByRole('button',{name:'智能生成',exact:true}).click();await panel.getByLabel('确认本次费用',{exact:true}).check();await panel.getByRole('button',{name:'确认生成',exact:true}).click();
+ await expect(panel.getByText('待核对原订单',{exact:true})).toBeVisible();await expect(panel.getByRole('button',{name:'恢复原任务',exact:true})).toHaveCount(0);
+ await panel.getByRole('button',{name:'刷新原任务',exact:true}).click();expect((await(await request.get('/api/qa-events')).json()).orders).toBe(before+1);
+ const tasks=(await(await request.get(`/api/projects/${p.id}/generation-tasks`)).json()).tasks;expect(tasks).toHaveLength(1);expect(tasks[0].status).toBe('reconciliation_required');expect(tasks[0].result.outputs[0].state).not.toBe('available');
+});
