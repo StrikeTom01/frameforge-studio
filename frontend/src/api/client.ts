@@ -24,6 +24,9 @@ const json = (body: unknown): RequestInit => ({
 });
 
 export const api = {
+  quickProjectReceipt: (id: string) => request<Project>(`/quick-projects/requests/${encodeURIComponent(id)}`),
+  videoOrderReceipt: (id: string, quoteId: string) => request<GenerationTask>(`/projects/${id}/generation-orders/${encodeURIComponent(quoteId)}`),
+  generationTask: (id: string, taskId: string) => request<GenerationTask>(`/projects/${id}/generation-tasks/${encodeURIComponent(taskId)}`),
   quickProject: (body: { title?: string; concept: string; aspect_ratio: string; duration_sec: number; confirm_content: true; request_id: string }) => request<Project>('/quick-projects', json(body)),
   assistModels: (refresh = false) => request<{models: AssistModel[]; default_model_id: string; catalog_error?: string}>(`/assist/models${refresh ? '?refresh=true' : ''}`),
   assistDrafts: (projectId: string | undefined, purpose: AssistPurpose) => request<{drafts: AssistDraft[]}>(`/assist/drafts?${new URLSearchParams({ ...(projectId ? { project_id: projectId } : {}), purpose })}`),
@@ -92,6 +95,7 @@ export const api = {
 export interface VideoQuote { quote_id: string; estimated_rmb: number; maximum_rmb: number; currency: string; expires_in_seconds: number }
 
 export interface GenerationTask {
+  submission_phase?: string;
   can_retry?: boolean;
   parameters?: Record<string, unknown>;
   created_at?: string;

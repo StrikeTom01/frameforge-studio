@@ -185,16 +185,28 @@ from .visual_assets.repository import init_schema as init_visual_assets_schema
 from .visual_assets.api import router as visual_assets_router
 init_visual_assets_schema()
 app.include_router(visual_assets_router, prefix='/api')
+from .production.repository import init_schema as init_production_schema
+from .production.api import router as production_router
+from .exports.repository import init_schema as init_export_schema
+from .exports.api import router as export_router
+from .exports import service as export_service
+init_production_schema()
+init_export_schema()
+app.include_router(production_router, prefix='/api')
+app.include_router(export_router, prefix='/api')
 
 
 @asynccontextmanager
 async def runtime_lifespan(application):
     import asyncio
     from .p3.monitor import monitor_tasks
+    export_service.recover_interrupted()
+    export_service.start()
     monitor = asyncio.create_task(monitor_tasks())
     try:
         yield
     finally:
+        await asyncio.to_thread(export_service.stop)
         monitor.cancel()
         try:
             await monitor

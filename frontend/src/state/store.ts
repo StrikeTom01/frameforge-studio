@@ -27,6 +27,8 @@ interface StudioState {
   projects: ProjectSummary[];
   project: Project | null;
   selectedNode: string;
+  productionShotId: string;
+  selectProductionShot: (id: string) => void;
   canvasMode: 'fixed' | 'custom';
   setCanvasMode: (mode: 'fixed' | 'custom') => void;
   draftScript: string | null;
@@ -55,8 +57,12 @@ interface StudioState {
 
 export const useStudioStore = create<StudioState>((set, get) => ({
   view: 'home', tab: 'canvas', projects: [], project: null, selectedNode: 'script',
+  productionShotId: '', selectProductionShot: (id) => { if(get().navigationGuard) set({error:get().navigationGuard}); else set({productionShotId:id,tab:'video'}); },
   draftScript: null, positions: {}, error: '', toast: '', modal: null, run: null, loading: true,
-  navigationGuard: '', setNavigationGuard: (navigationGuard) => set({ navigationGuard }),
+  navigationGuard: '', setNavigationGuard: (navigationGuard) => {
+    if (navigationGuard) ++projectOpenSequence;
+    set({ navigationGuard });
+  },
   canvasMode: 'fixed', setCanvasMode: (canvasMode) => { if(get().navigationGuard) set({error:get().navigationGuard}); else set({canvasMode}); },
   initialize: () => initialization ??= (async () => {
     let savedSession: string | null = null;
@@ -64,23 +70,27 @@ export const useStudioStore = create<StudioState>((set, get) => ({
     await get().loadProjects();
     try {
       const session = JSON.parse(savedSession ?? '{}');
-      if (session.projectId && get().projects.some(p => p.id === session.projectId)) await get().openProject(session.projectId, ['canvas', 'script', 'design', 'storyboard', 'video'].includes(session.tab) ? session.tab : 'canvas');
+      if (session.projectId && get().projects.some(p => p.id === session.projectId)) await get().openProject(session.projectId, ['canvas', 'script', 'design', 'storyboard', 'video', 'export'].includes(session.tab) ? session.tab : 'canvas');
       if (['home', 'studio', 'library', 'projects', 'tasks', 'capabilities'].includes(session.view)) set({ view: session.view });
     } catch { /* Invalid local preferences never block the workspace. */ }
+    // Restore the selected project before mounting Home or an editor. Mounting
+    // Home midway lets QuickCreation's recovery guard block openProject.
+    set({ loading: false });
   })(),
   loadProjects: async () => {
-    set({ loading: true });
-    try { set({ projects: await api.listProjects(), loading: false, error: '' }); }
-    catch (error) { set({ loading: false, error: error instanceof Error ? error.message : String(error) }); }
+    // `loading` is the initial boot gate. Background list refresh must not
+    // unmount an editor or an in-flight quick creation.
+    try { set({ projects: await api.listProjects(), error: '' }); }
+    catch (error) { set({ error: error instanceof Error ? error.message : String(error) }); }
   },
   openProject: async (id, tab) => {
     if (get().navigationGuard) { set({ error: get().navigationGuard }); return; }
     const selection = ++projectOpenSequence;
     try {
       const [project, { runs }] = await Promise.all([api.getProject(id), api.listRuns(id)]);
-      if (selection !== projectOpenSequence) return;
+      if (selection !== projectOpenSequence || get().navigationGuard) return;
       const latest = runs[0];
-      set({ project, run: latest?.input_revision === project.revision ? latest : null, tab: tab ?? (project.status === 'ready_for_generation' ? 'video' : 'script'), view: 'studio', draftScript: null, selectedNode: 'script', positions: loadPositions(id), error: '' });
+      set({ productionShotId: '', project, run: latest?.input_revision === project.revision ? latest : null, tab: tab ?? (project.status === 'ready_for_generation' ? 'video' : 'script'), view: 'studio', draftScript: null, selectedNode: 'script', positions: loadPositions(id), error: '' });
     } catch (error) { if (selection === projectOpenSequence) set({ error: error instanceof Error ? error.message : String(error) }); }
   },
   syncProject: async (project) => {
@@ -101,7 +111,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
     catch { set({ error: '浏览器存储不可用：当前布局暂未保存，内容和已保存的项目不受影响。' }); }
   },
   setError: (error) => set({ error }), setToast: (toast) => set({ toast }),
-  setModal: (modal) => set({ modal }),
+  setModal: (modal) => { if (modal && get().navigationGuard) set({error:get().navigationGuard}); else set({modal}); },
   setRun: (run) => {
     const project = get().project;
     if (run && (!project || run.project_id !== project.id || run.input_revision < project.revision)) return;

@@ -16,7 +16,7 @@ from ..workspace import read_settings, GenerationSettings
 from .connection import validate_quote, credential_id
 from .ningke import credential, normalize
 from .references import prepare_references
-from .visual_binding import bind_parameters, validate_task_binding
+from .visual_binding import bind_parameters, validate_task_binding, freeze_source_shot
 
 _refresh_locks: dict[str, asyncio.Lock] = {}
 RECONCILIATION_ERROR = {'code': 'RECONCILIATION_REQUIRED', 'message': '原订单可能已受理但未保存任务号；请核对原订单，禁止再次提交生成'}
@@ -74,6 +74,11 @@ class GenerationTaskService:
             approved = db.execute("SELECT 1 FROM approvals a JOIN shot_versions v ON v.id=a.target_version_id WHERE a.project_id=? AND a.target_type='storyboard' AND a.decision='approved' AND v.project_revision=? LIMIT 1", (project_id, project['revision'])).fetchone()
             if approved is None:
                 raise HTTPException(409, '当前项目没有已批准的版本化分镜')
+            if '_source_shot' in body.parameters:
+                raise HTTPException(422, '镜头来源由服务端冻结，不能由客户端指定')
+            source_shot = freeze_source_shot(db, project_id, parameters)
+            if body.shot_version_id and (not source_shot or body.shot_version_id != source_shot['shot_version_id']):
+                raise HTTPException(409, '镜头版本不匹配，请重新载入当前镜头')
             if body.mode == 'real':
                 try:
                     parameters = bind_parameters(project_id, parameters, db=db)
@@ -92,7 +97,10 @@ class GenerationTaskService:
                 # normalize() expects both first/last images before adapting the wire format.
                 if parameters.get('end_image_url'):
                     parameters['images'] = [*parameters['images'], parameters.pop('end_image_url')]
-            body = body.model_copy(update={'parameters': parameters})
+            if source_shot:
+                parameters['_source_shot'] = source_shot
+                parameters['shot_id'] = source_shot['shot_id']
+            body = body.model_copy(update={'parameters': parameters, 'shot_version_id': source_shot['shot_version_id'] if source_shot else None})
             # A confirmed quote represents one order even if callers change a custom key.
             key = (stable_key(project_id, body.kind, None, body.mode, {'quote_id': body.quote_id}) if body.mode == 'real'
                    else body.idempotency_key or stable_key(project_id, body.kind, body.shot_version_id, body.mode, body.parameters))

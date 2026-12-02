@@ -1,0 +1,27 @@
+.export-workspace { color: var(--text); background: var(--surface); padding: 24px; border-radius: 14px; font: 14px/1.5 system-ui, sans-serif; }
+.export-workspace h2,.export-workspace h3 { margin: 0 0 10px; }
+.export-workspace header,.export-toolbar,.export-clip-controls,.export-job { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.export-workspace header { justify-content: space-between; margin-bottom: 20px; }
+.export-layout { display: grid; grid-template-columns: minmax(200px,260px) minmax(0,1fr); gap: 24px; }
+.export-workspace main { min-width: 0; }
+.export-source,.export-timeline li,.export-job { padding: 14px; border: 1px solid var(--stroke); border-radius: 8px; margin-bottom: 12px; background: var(--surface2); }
+.export-source { display: grid; gap: 8px; overflow-wrap: anywhere; }
+.export-workspace label { display: grid; gap: 4px; }
+.export-workspace button,.export-workspace select,.export-workspace input,.export-workspace a { font: inherit; border-radius: 5px; border: 1px solid var(--stroke2); padding: 7px 10px; color: var(--text); background: var(--surface); }
+.export-workspace button,.export-workspace a { cursor: pointer; }
+.export-workspace button:not(:disabled):hover,.export-workspace a:hover { background: var(--surface3); border-color: var(--purple); }
+.export-workspace option { color: var(--text); background: var(--surface); }
+.export-workspace button:disabled { opacity: .45; cursor: not-allowed; }
+.export-workspace :focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+.export-workspace input { width: 100px; }
+.export-timeline { list-style: none; padding: 0; margin: 16px 0; }
+.export-timeline li > strong { display: block; margin-bottom: 12px; overflow-wrap: anywhere; }
+.export-workspace [role="alert"],.export-source small { color: var(--red); }
+.export-job p { width: 100%; overflow-wrap: anywhere; }
+.export-hint,.export-source > span { color: var(--muted); }
+.export-workspace progress { appearance: none; height: 8px; border: 0; border-radius: 8px; overflow: hidden; background: var(--surface3); color: var(--purple); accent-color: var(--purple); }
+.export-workspace progress::-webkit-progress-bar { background: var(--surface3); }
+.export-workspace progress::-webkit-progress-value { background: var(--purple); }
+.export-workspace progress::-moz-progress-bar { background: var(--purple); }
+.export-workspace > section { margin-top: 24px; }
+@media(max-width:800px) { .export-layout { grid-template-columns: 1fr; } .export-workspace { padding: 14px; } }

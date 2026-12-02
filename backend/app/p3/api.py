@@ -10,7 +10,7 @@ from .providers import ProviderError
 from .ningke import credential
 from .references import prepare_references
 from .connection import require_local, issue_quote
-from .repository import connect
+from .repository import connect, stable_key, task_payload
 from .visual_binding import bind_parameters
 
 router = APIRouter()
@@ -23,7 +23,10 @@ async def provider_capabilities():
     capabilities = provider.capabilities
     providers = [{**capabilities.__dict__, 'enabled': True, 'output_kinds': ['video'],
                   'description': '本地分镜测试样片（非 AI 视频）', 'duration_range': [1, 8], 'resolutions': ['360P', '480P', '720P']}]
-    providers.append({**MiniMaxVideoProvider().capabilities.__dict__, 'enabled': bool(credential()), 'output_kinds': ['video'], 'description': 'MiniMax H3 · 支持文生视频、首尾帧和多模态参考', 'duration_range': [4, 15], 'resolutions': ['768p', '2k']})
+    providers.append({**MiniMaxVideoProvider().capabilities.__dict__, 'enabled': bool(credential()), 'output_kinds': ['video'], 'description': 'MiniMax H3 · 支持文生视频、首尾帧和多模态参考', 'duration_range': [4, 15], 'resolutions': ['768p', '2k'],
+                      'aspect_ratios': ['16:9', '9:16', '21:9', '4:3', '1:1', '3:4'],
+                      'modes': ['text-to-video', 'first-frame', 'first-last', 'reference'],
+                      'defaults': {'duration_sec': 4, 'resolution': '768p', 'aspect_ratio': '16:9', 'mode': 'text-to-video'}})
     return {'providers': providers}
 
 
@@ -73,6 +76,18 @@ async def create_generation_task(project_id: str, body: GenerationTaskCreate, re
 @router.get('/projects/{project_id}/generation-tasks')
 async def list_generation_tasks(project_id: str):
     return {'tasks': await service.list(project_id)}
+
+
+@router.get('/projects/{project_id}/generation-orders/{quote_id}')
+def generation_order_receipt(project_id: str, quote_id: str, request: Request):
+    """Read the original accepted order even after quote expiry/restart/revision changes."""
+    require_local(request)
+    key = stable_key(project_id, 'video', None, 'real', {'quote_id': quote_id})
+    with connect() as db:
+        row = db.execute('SELECT * FROM generation_tasks WHERE project_id=? AND idempotency_key=?', (project_id, key)).fetchone()
+        if row is None:
+            raise HTTPException(404, '尚未找到原订单；此查询不会重新提交生成')
+        return task_payload(row)
 
 
 @router.get('/projects/{project_id}/generation-tasks/{task_id}')

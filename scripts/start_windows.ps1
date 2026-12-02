@@ -1,3 +1,4 @@
+param([switch]$Rebuild)
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
@@ -15,11 +16,19 @@ if ($LASTEXITCODE -ne 0) {
     if ($LASTEXITCODE -ne 0) { throw "Backend dependency installation failed." }
 }
 
-if ((Test-Path ".\frontend\package.json") -and (-not (Test-Path ".\frontend\dist\index.html"))) {
+$needsBuild = $Rebuild -or (-not (Test-Path ".\frontend\dist\index.html"))
+if (-not $needsBuild) {
+    $builtAt = (Get-Item ".\frontend\dist\index.html").LastWriteTimeUtc
+    $inputs = @(Get-ChildItem ".\frontend\src" -Recurse -File)
+    $inputs += @(Get-ChildItem ".\frontend" -File | Where-Object { $_.Extension -in '.css', '.html', '.json', '.ts' })
+    $needsBuild = @($inputs | Where-Object { $_.LastWriteTimeUtc -gt $builtAt }).Count -gt 0
+}
+if ((Test-Path ".\frontend\package.json") -and $needsBuild) {
     if (-not (Get-Command npm -ErrorAction SilentlyContinue)) { throw "Node.js 20+ and npm are required." }
     Push-Location ".\frontend"
     try {
-        npm install
+        npm ci
+        if ($LASTEXITCODE -ne 0) { throw "Frontend dependency installation failed." }
         npm run build
         if ($LASTEXITCODE -ne 0) { throw "Frontend build failed." }
     } finally { Pop-Location }

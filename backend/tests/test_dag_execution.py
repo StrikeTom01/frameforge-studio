@@ -157,11 +157,14 @@ def test_snapshot_and_run_outputs_do_not_follow_later_project_edits():
             db.execute("UPDATE dag_snapshots SET snapshot_json='{}' WHERE id=?",(run['snapshot_id'],))
 
 
-def test_video_without_quote_waits_and_never_calls_p3(monkeypatch):
+@pytest.mark.parametrize('with_binding',[False,True])
+def test_video_without_quote_waits_and_never_calls_p3(monkeypatch,with_binding):
     from backend.app.p3.service import GenerationTaskService
     async def forbidden(*args,**kwargs): pytest.fail('No quote must mean zero P3 create calls')
     monkeypatch.setattr(GenerationTaskService,'create',forbidden)
-    p=bind_empty(project(True));nodes,edges=video_graph(p);save(p,nodes,edges)
+    p=project(True)
+    if with_binding:p=bind_empty(p)
+    nodes,edges=video_graph(p);save(p,nodes,edges)
     run,_=start(p,targets=['out'])
     assert run['status']=='waiting_review',run
     d=detail(p,run,'v'); assert d['reason_code']=='QUOTE_REQUIRED'
@@ -312,6 +315,11 @@ def test_real_dry_run_video_is_delivered_and_output_consumes_same_artifact():
     assert b'ftyp' in path.read_bytes()[:32]
     with connect() as db:
         assert db.execute('SELECT COUNT(*) FROM generation_tasks WHERE project_id=?',(p['id'],)).fetchone()[0]==1
+        task=db.execute('SELECT * FROM generation_tasks WHERE project_id=?',(p['id'],)).fetchone()
+        parameters=json.loads(task['parameters_json'])
+        assert parameters['shot_id']==p['shots'][0]['id']
+        assert parameters['_source_shot']=={'shot_id':p['shots'][0]['id'],
+            'shot_version_id':task['shot_version_id'],'project_revision':p['revision']}
 
 
 def test_same_named_visual_identities_order_views_and_actual_edge_removal():
@@ -390,12 +398,44 @@ def test_same_resume_command_and_existing_task_are_not_resubmitted(monkeypatch):
     first=client.post(url(p)+f'/runs/{run["id"]}/resume',json=body);assert first.status_code==202,first.text
     assert client.post(url(p)+f'/runs/{run["id"]}/resume',json=body).status_code==200
     d=detail(p,run,'v');assert d['status']=='waiting_task' and d['task_id'] and len(fake.calls)==1
+    source=detail(p,run,'s')['outputs']['shot']['value']
+    assert fake.calls[0]['parameters']['_source_shot']=={
+        'shot_id':source['shot_id'],'shot_version_id':source['shot_version_id'],'project_revision':p['revision']}
     # Lose both quote cache and current project approval; attached order is still tracked, never recreated.
     from backend.app.p3.connection import quotes
     quotes.clear()
     client.patch(f'/api/projects/{p["id"]}/shots/{p["shots"][0]["id"]}',json={'title':'changed after submit'})
     r=client.post(url(p)+f'/runs/{run["id"]}/resume',json={'command_id':str(uuid4())})
     assert r.status_code==202 and detail(p,run,'v')['task_id']==d['task_id'] and len(fake.calls)==1
+
+
+@pytest.mark.parametrize('with_binding',[False,True])
+def test_legacy_accepted_order_keeps_original_receipt_after_source_upgrade(monkeypatch,with_binding):
+    fake=fake_video_gateway(monkeypatch)
+    p=project(True)
+    if with_binding:p=bind_empty(p)
+    nodes,edges=video_graph(p);save(p,nodes,edges);run,_=start(p);q=quote_node(p,run,'v')
+    r=client.post(url(p)+f'/runs/{run["id"]}/resume',json={'command_id':str(uuid4()),'video_authorizations':{
+        'v':{'quote_id':q['quote_id'],'confirm_paid':True,'max_cost_rmb':2}}})
+    assert r.status_code==202,r.text
+    tid=detail(p,run,'v')['task_id'];assert tid
+    # Model a pre-source-freezing persisted receipt, preserving all original
+    # mode/version/project/normalized-input/binding evidence.
+    with connect() as db:
+        intent=db.execute('SELECT * FROM dag_video_intents WHERE run_id=?',(run['id'],)).fetchone()
+        request=json.loads(intent['request_json']);request.pop('source_shot')
+        if not with_binding:request['parameters'].pop('shot_id')
+        db.execute('UPDATE dag_video_intents SET request_json=? WHERE id=?',(json.dumps(request),intent['id']))
+        values=json.loads(db.execute('SELECT parameters_json FROM generation_tasks WHERE id=?',(tid,)).fetchone()[0])
+        values.pop('_source_shot');values.pop('shot_id')
+        db.execute('UPDATE generation_tasks SET parameters_json=? WHERE id=?',(json.dumps(values),tid))
+    from backend.app.p3.connection import quotes
+    quotes.clear()
+    assert client.patch(f'/api/projects/{p["id"]}/shots/{p["shots"][0]["id"]}',json={'title':'edited after accepted legacy order'}).status_code==200
+    r=client.post(url(p)+f'/runs/{run["id"]}/resume',json={'command_id':str(uuid4())})
+    d=detail(p,run,'v')
+    assert r.status_code==202 and d['status']=='waiting_task' and d['task_id']==tid
+    assert len(fake.calls)==1
 
 
 def test_null_cost_limit_forwarded_without_invented_cap(monkeypatch):
@@ -441,7 +481,7 @@ def test_paid_resume_rejects_nonlocal_caller(monkeypatch):
     assert r.status_code==403
 
 
-@pytest.mark.parametrize('change',['prompt','duration_sec','project_revision','shot_version_id','mode','binding'])
+@pytest.mark.parametrize('change',['prompt','duration_sec','project_revision','shot_version_id','mode','binding','shot_id','source_shot','missing_source'])
 def test_task_recovery_rejects_same_project_order_with_wrong_frozen_input(monkeypatch,change):
     fake=fake_video_gateway(monkeypatch)
     p=project(True);nodes,edges=video_graph(p);save(p,nodes,edges);run,_=start(p);q=quote_node(p,run,'v')
@@ -455,6 +495,9 @@ def test_task_recovery_rejects_same_project_order_with_wrong_frozen_input(monkey
         else:
             values=json.loads(db.execute('SELECT parameters_json FROM generation_tasks WHERE id=?',(tid,)).fetchone()[0])
             if change=='binding':values['_visual_binding']={'shot_id':'another-shot'}
+            elif change=='shot_id':values['shot_id']='another-shot'
+            elif change=='source_shot':values['_source_shot']={**values['_source_shot'],'shot_version_id':'another-version'}
+            elif change=='missing_source':values.pop('_source_shot')
             else:values[change]={'prompt':'Different shot prompt','duration_sec':15,'project_revision':999}[change]
             db.execute('UPDATE generation_tasks SET parameters_json=? WHERE id=?',(json.dumps(values),tid))
     r=client.post(url(p)+f'/runs/{run["id"]}/resume',json={'command_id':str(uuid4())})
@@ -497,7 +540,11 @@ def test_existing_p3_quote_gates_remain_required_without_extra_cap(monkeypatch,c
     elif case=='small_limit':body['max_cost_rmb']=0.1
     elif case=='missing_quote':body.pop('quote_id')
     elif case=='wrong_parameters':body['parameters']={**body['parameters'],'prompt':'Changed quote parameters'}
-    else:p=project(True)
+    else:
+        p=project(True)
+        # Reach the quote's project gate with a valid source in the target
+        # project; a foreign shot is independently rejected earlier with 404.
+        body['parameters']['shot_id']=p['shots'][0]['id']
     r=client.post(f'/api/projects/{p["id"]}/generation-tasks',json=body)
     assert r.status_code==409,r.text
     assert not fake.calls

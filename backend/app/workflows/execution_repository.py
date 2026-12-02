@@ -143,6 +143,17 @@ def intent_task(db,pid,intent):
         matching=(task['mode']==request['mode'] and task['kind']=='video'
                   and task['shot_version_id']==request['shot_version_id']
                   and actual.get('project_revision')==request['project_revision'])
+        # New intents freeze provenance separately because provider normalization
+        # intentionally excludes shot identity. Historical receipts retain their
+        # original version/binding checks; never resolve them against newer content.
+        if 'source_shot' in request:
+            source=request['source_shot']
+            matching=(matching and isinstance(source,dict)
+                      and source=={'shot_id':parameters.get('shot_id'),
+                                   'shot_version_id':request['shot_version_id'],
+                                   'project_revision':request['project_revision']}
+                      and actual.get('shot_id')==source.get('shot_id')
+                      and actual.get('_source_shot')==source)
         if request['mode']=='real':
             from ..p3.ningke import normalize
             try: matching=matching and normalize(actual)==request['normalized']

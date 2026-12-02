@@ -20,11 +20,13 @@ __pycache__/
 .pytest_cache/
 frontend/dist/
 frontend/dist-qa/
+frontend/dist-quick-qa/
 frontend/.vite/
 **/test-results/
 **/playwright-report/
 **/*-artifacts/
 **/evidence/
+backend/app/production/qa/
 *.log
 *.zip
 .DS_Store

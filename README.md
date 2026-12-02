@@ -4,6 +4,9 @@
 
 ## 已实现
 
+- 首页「即刻造梦」：默认参数、可选参考素材、内容/费用确认、原请求恢复、首页播放下载。
+- 专业逐镜制作：精确镜头来源、候选预览、人工采用、上游变化失效提示。
+- 本地基础剪辑：排序、入出点、原声/配乐音量、不可变时间线版本、可恢复的后台MP4导出。
 - 项目与素材管理；剧本导入（TXT、Markdown、Fountain、FDX、JSON）、编辑与人工审批。
 - 创意、剧本、角色/场景设定、分镜和提示词的智能生成、模型选择、预览与明确采用。
 - 角色正/侧/背图、场景机位和风格参考；不可变版本、人工锁定、镜头精确引用。
@@ -14,19 +17,19 @@
 
 ## 能力边界
 
-这是本地工作台版本，不是完整的生产部署版本。没有实现任意ComfyUI插件执行、完整长片剪辑/混音导出和多租户公网服务。DAG正文节点读取已保存内容；需要新内容时进入对应编辑器使用智能生成。
+这是单进程本地工作台版本。基础导出支持最多100片段、30分钟、H.264/AAC与30fps；不含转场、字幕、实时混音预览、任意ComfyUI插件执行和多租户公网服务。DAG正文节点读取已保存内容；需要新内容时进入对应编辑器使用智能生成。
 
 真实H3图像和视频已有验收工件，但工程测试通过不等于模型质量合格。已有机器人三视图样本的侧图不满足严格90度要求，整组未批准；不保证人物一致性或模型输出质量。规则输出、本地样片和测试替身明确属于Mock。
 
 ## Windows 11启动
 
-安装Python 3.11+、Node.js 20+与npm，在仓库根目录运行：
+安装Python 3.11+、Node.js 20.19+或22.12+与npm，在仓库根目录运行：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\start_windows.ps1
 ```
 
-首次运行会建立虚拟环境、安装依赖并构建前端。打开 http://127.0.0.1:8765 。
+首次运行会建立虚拟环境、安装依赖并构建前端；源码更新后会检查并重建旧页面，也可传入 `-Rebuild`。打开 [本地工作台](http://127.0.0.1:8765)。后端仅使用单进程，不要添加多个 workers。
 
 也可手动运行：
 
@@ -51,6 +54,7 @@ cd ..
 ## 自动化验证
 
 ```powershell
+.\.venv\Scripts\python.exe -m pip install -r backend/requirements-dev.txt
 .\.venv\Scripts\python.exe -m pytest backend/tests tests -q --tb=short
 cd frontend
 npm ci
@@ -58,6 +62,8 @@ npm run typecheck
 npm run build
 node --test tests/dag-commands.test.cjs tests/canvas-store.test.cjs tests/receipt-recovery.test.cjs
 ```
+
+完整当前阶段验证入口：仓库根目录执行 `powershell -ExecutionPolicy Bypass -File .\scripts\qa_production.ps1`；加 `-FullBrowser` 可顺序运行既有画布/图像回归。需要已安装依赖与本机 Chrome。外部模型为隔离测试替身，不会产生付费订单。
 
 隔离浏览器验收需要本机Chrome。先在frontend目录生成隔离构建，然后顺序执行各套件，避免端口冲突：
 
@@ -74,6 +80,9 @@ node node_modules/@playwright/test/cli.js test --config playwright.canvas-vertic
 ## 文档与目录
 
 - [画布和视觉资产使用手册](docs/CANVAS_USER_GUIDE.md)
+- [首页出片、逐镜采用与剪辑导出](docs/production-20261202/USER_GUIDE.md)
+- [分级目标和验收门槛](docs/production-20261202/PLAN.md)
+- [本阶段实际验证报告](docs/production-20261202/REPORT.md)
 - [架构文档](docs/ARCHITECTURE.md)：同时包含目标设计；当前交付边界以本README为准。
 - [第三方主题来源](docs/THEME_SOURCES_20261120.md)
 - [第三方许可声明](frontend/THIRD_PARTY_NOTICES.txt)

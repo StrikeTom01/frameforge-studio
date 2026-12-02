@@ -4,29 +4,21 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import socket
 import subprocess
 import sys
 import tempfile
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
+from tools.qa_canvas_server import configure_environment, install_network_boundary
 
 if __name__=='__main__':
     with tempfile.TemporaryDirectory(prefix='frameforge-vertical-fixture-') as directory:
+        configure_environment(directory)
+        install_network_boundary()
         os.environ.update(FRAMEFORGE_DATA=directory,FRAMEFORGE_CONFIG_FILE=str(Path(directory)/'absent.env'),FRAMEFORGE_FRONTEND_DIST=str(ROOT/'frontend'/'dist-qa'),
                           FRAMEFORGE_MINIMAX_API_KEY='offline-vertical-fixture',FRAMEFORGE_LLM_API_KEY='',
                           LANGSMITH_TRACING='false',LANGCHAIN_TRACING_V2='false')
-        import httpx
-        def deny(*args,**kwargs):raise RuntimeError('External network forbidden in vertical fixture')
-        async def deny_async(*args,**kwargs):deny()
-        httpx.HTTPTransport.handle_request=deny
-        httpx.AsyncHTTPTransport.handle_async_request=deny_async
-        original_connect=socket.socket.connect
-        def connect(sock,address):
-            if sock.family in (socket.AF_INET,socket.AF_INET6) and address[0] not in {'127.0.0.1','::1'}:deny()
-            return original_connect(sock,address)
-        socket.socket.connect=connect
         from backend.app.main import app,DATA_DIR
         from backend.app.p3 import api,service
         from backend.app.p3.ningke import normalize

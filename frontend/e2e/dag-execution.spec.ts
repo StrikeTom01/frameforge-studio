@@ -123,7 +123,7 @@ async function lockedReferences(api: APIRequestContext, pid: string) {
     const made = await api.post(`/api/projects/${pid}/visual-assets/entities`, { data: { kind, name: `C13 ${kind} FIXTURE` } });
     expect(made.status()).toBe(201); const entity = await made.json(), slots: Record<string, string> = {};
     for (const [slot, filename] of Object.entries(files)) {
-      const bytes = await readFile(new URL(`../../docs/canvas-plan-20261121/evidence/qa-fixtures/${filename}`, import.meta.url));
+      const bytes = await readFile(new URL(`./fixtures/canvas/${filename}`, import.meta.url));
       const uploaded = await api.post(`/api/projects/${pid}/assets`, { multipart: { file: { name: filename, mimeType: 'image/png', buffer: bytes } } });
       expect(uploaded.status()).toBe(201); const asset = (await uploaded.json()).assets.find((a: any) => a.filename === filename);
       expect(createHash('sha256').update(await (await api.get(asset.url)).body()).digest('hex')).toBe(createHash('sha256').update(bytes).digest('hex'));

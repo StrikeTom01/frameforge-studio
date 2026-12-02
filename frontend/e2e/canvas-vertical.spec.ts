@@ -1,7 +1,7 @@
 import {test,expect} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
 import {createHash,randomUUID} from 'node:crypto';
-const fixtures=new URL('../../docs/canvas-plan-20261121/evidence/qa-fixtures/',import.meta.url);
+const fixtures=new URL('./fixtures/canvas/',import.meta.url);
 test('real business chain: pinned role + scene → approval → fake provider order → playable downloaded artifact',async({page,request,context},info)=>{
  const isolated=await request.get('/api/qa-isolation');
  expect(await isolated.json()).toEqual({suite:'canvas-vertical',temporary_data:true,external_network:false,provider:'FIXTURE_NOT_AI'});
@@ -43,7 +43,10 @@ test('real business chain: pinned role + scene → approval → fake provider or
  await bindingEditor.getByLabel('镜头场景',{exact:true}).selectOption({label:'FIXTURE房间 · V1 · base'});
  await bindingEditor.getByRole('button',{name:'保存镜头引用',exact:true}).click();
  await expect(bindingEditor.getByRole('status')).toContainText('已保存');
+ const approval=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith(`/api/projects/${pid}/storyboard/approve`));
  await page.getByRole('button',{name:'确认当前分镜',exact:true}).click();
+ const approvalResponse=await approval;expect(approvalResponse.status()).toBe(200);
+ expect((await approvalResponse.json()).status).toBe('ready_for_generation');
  const approved=await (await request.get(`/api/projects/${pid}`)).json();expect(approved.status).toBe('ready_for_generation');
  const sid=approved.shots[0].id;
  const bound=await (await request.get(`/api/projects/${pid}/shots/${sid}/visual-bindings`)).json();

@@ -9,9 +9,12 @@ import tempfile
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
+from tools.qa_canvas_server import configure_environment, install_network_boundary
 
 if __name__=='__main__':
     with tempfile.TemporaryDirectory(prefix='frameforge-image-browser-qa-') as folder:
+        configure_environment(folder)
+        install_network_boundary()
         os.environ.update(FRAMEFORGE_DATA=folder,FRAMEFORGE_CONFIG_FILE=str(Path(folder)/'absent.env'),FRAMEFORGE_FRONTEND_DIST=str(ROOT/'frontend'/'dist-qa'),
                           FRAMEFORGE_MINIMAX_API_KEY='offline-fixture-only',FRAMEFORGE_LLM_API_KEY='',
                           LANGSMITH_TRACING='false',LANGCHAIN_TRACING_V2='false')
@@ -21,14 +24,6 @@ if __name__=='__main__':
         def deny(*args,**kwargs):
             blocked.append('unexpected external transport')
             raise RuntimeError('External network forbidden in image QA')
-        async def deny_async(*args,**kwargs):deny()
-        httpx.HTTPTransport.handle_request=deny
-        httpx.AsyncHTTPTransport.handle_async_request=deny_async
-        real_connect=socket.socket.connect
-        def connect(sock,address):
-            if sock.family in (socket.AF_INET,socket.AF_INET6) and address[0] not in {'127.0.0.1','::1'}:deny()
-            return real_connect(sock,address)
-        socket.socket.connect=connect
         real_dns=socket.getaddrinfo
         def dns(host,*args,**kwargs):
             if host=='cdn.token6688.com':return [(socket.AF_INET,socket.SOCK_STREAM,6,'',('8.8.8.8',443))]

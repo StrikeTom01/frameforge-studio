@@ -50,7 +50,7 @@ const test = base.extend<{ api: APIRequestContext; pid: string }>({
       expect((await api.post(`/api/projects/${pid}/script/approve`)).status()).toBe(200);
       for (const filename of ['A-front.png', 'A-side.png', 'A-back.png']) {
         const upload = await api.post(`/api/projects/${pid}/assets`, { multipart: { file: {
-          name: filename, mimeType: 'image/png', buffer: await readFile(new URL(`../../docs/canvas-plan-20261121/evidence/qa-fixtures/${filename}`, import.meta.url)),
+          name: filename, mimeType: 'image/png', buffer: await readFile(new URL(`./fixtures/canvas/${filename}`, import.meta.url)),
         } } });
         expect(upload.status()).toBe(201);
       }
@@ -250,7 +250,7 @@ for (const invalid of ['syntax', 'schema', 'unknown-type', 'unknown-port', 'runt
 test('E29: foreign project image is rejected without leaking or partially importing nodes', async ({ page, api, pid }) => {
   const other = await api.post('/api/projects', { data: { title: 'DAG foreign FIXTURE', concept: '跨项目隔离几何素材，只供离线拒绝测试' } });
   expect(other.status()).toBe(201); const foreign = await other.json();
-  const upload = await api.post(`/api/projects/${foreign.id}/assets`, { multipart: { file: { name: 'FIXTURE.png', mimeType: 'image/png', buffer: await readFile(new URL('../../docs/canvas-plan-20261121/evidence/qa-fixtures/A-front.png', import.meta.url)) } } });
+  const upload = await api.post(`/api/projects/${foreign.id}/assets`, { multipart: { file: { name: 'FIXTURE.png', mimeType: 'image/png', buffer: await readFile(new URL('./fixtures/canvas/A-front.png', import.meta.url)) } } });
   expect(upload.status()).toBe(201); const asset = (await upload.json()).assets[0];
   const before = await seed(api, pid, pair()); const dag = await open(page), draft = await exported(page, dag);
   const response = page.waitForResponse(r => r.url().endsWith('/custom/validate'));

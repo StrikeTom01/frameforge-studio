@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const frontend = 'http://127.0.0.1:5184';
 const backend = 'http://127.0.0.1:8791';
-const fixtureDir = new URL('../../docs/canvas-plan-20261121/evidence/qa-fixtures/', import.meta.url);
+const fixtureDir = new URL('./fixtures/canvas/', import.meta.url);
 const test = base.extend<{ isolatedApi: APIRequestContext; projectId: string }>({
   isolatedApi: async ({ playwright }, use) => {
     const api = await playwright.request.newContext({ baseURL: backend });
@@ -617,7 +617,14 @@ test('E06: same names and filenames retain distinct identities views hashes',asy
 test('E07: V2 side replacement preserves V1 and pinned shot with history comparison',async({page,projectId,isolatedApi},info)=>{
  const p=await seedApprovedStoryboard(isolatedApi,projectId),v=await seedLockedAssets(isolatedApi,projectId),{path,binding}=await bindSeed(isolatedApi,projectId,p,v);
  await page.goto('/');await page.locator('.react-flow__node[data-id="art"]').click();const d=page.getByTestId('design-workspace');await d.getByRole('button',{name:'绑定角色 A',exact:true}).click();
- await d.getByLabel('侧面图',{exact:true}).setInputFiles(fileURLToPath(new URL('B-side.png',fixtureDir)));await exactImage(d.getByRole('img',{name:'侧面图',exact:true}),isolatedApi,'B-side.png');
+ // The old preview remains a fully loaded 512px image while replacement uploads.
+ // Wait for this upload's actual asset URL before checking the unchanged hash contract.
+ const uploaded=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith(`/api/projects/${projectId}/assets`));
+ await d.getByLabel('侧面图',{exact:true}).setInputFiles(fileURLToPath(new URL('B-side.png',fixtureDir)));
+ const uploadResponse=await uploaded;expect(uploadResponse.status()).toBe(201);
+ const uploadedProject=await uploadResponse.json();const replacement=uploadedProject.assets.find((a:any)=>a.filename==='B-side.png');expect(replacement).toBeTruthy();
+ await expect(d.getByRole('img',{name:'侧面图',exact:true})).toHaveAttribute('src',replacement.url);
+ await exactImage(d.getByRole('img',{name:'侧面图',exact:true}),isolatedApi,'B-side.png');
  await d.getByRole('button',{name:'保存版本',exact:true}).click();await d.getByRole('button',{name:'确认并锁定版本',exact:true}).click();await expect(d.getByText('已锁定',{exact:true})).toBeVisible();const v2=await d.getByLabel('查看资产版本').inputValue();expect(v2).not.toBe(v.character.id);
  await d.getByText('对比历史版本',{exact:true}).click();await d.getByLabel('对比版本',{exact:true}).selectOption(v.character.id);
  await exactImage(d.getByRole('img',{name:'V1 侧面图',exact:true}),isolatedApi,'A-side.png');await exactImage(d.getByRole('img',{name:'V2 侧面图',exact:true}),isolatedApi,'B-side.png');await expect(d.getByText('侧面图 · 已改变',{exact:true})).toBeVisible();

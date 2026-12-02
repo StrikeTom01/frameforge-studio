@@ -1,8 +1,8 @@
 export type ProjectStatus = 'draft' | 'script_review' | 'design_review' | 'storyboard_review' | 'ready_for_generation';
 export type View = 'home' | 'studio' | 'library' | 'projects' | 'tasks' | 'capabilities';
 export interface GenerationSettings { duration_sec: number; resolution: '360P' | '480P' | '720P' }
-export interface ProviderCapability { name: string; external: boolean; enabled: boolean; output_kinds: string[]; description: string; duration_range?: number[]; resolutions?: string[] }
-export type StudioTab = 'canvas' | 'script' | 'design' | 'storyboard' | 'video';
+export interface ProviderCapability { name: string; external: boolean; enabled: boolean; output_kinds: string[]; description: string; duration_range?: number[]; resolutions?: string[]; aspect_ratios?: string[]; modes?: string[]; defaults?: { duration_sec: number; resolution: string; aspect_ratio: string; mode: string } }
+export type StudioTab = 'canvas' | 'script' | 'design' | 'storyboard' | 'video' | 'export';
 
 export interface EventItem {
   id: string;

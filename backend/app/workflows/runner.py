@@ -90,9 +90,10 @@ def _video_parameters(snapshot,node,candidate,inputs):
         if not 1<=duration<=8: fail(422,'INVALID_DURATION','本地测试样片时长须为1–8秒')
         resolution=resolution or '360P'
     parameters={'prompt':shot['prompt'],'duration_sec':duration,'resolution':resolution,
-                'aspect_ratio':snapshot['aspect_ratio'],'mode':mode,'image_asset_ids':ids}
+                'aspect_ratio':snapshot['aspect_ratio'],'mode':mode,'image_asset_ids':ids,
+                'shot_id':shot['id']}
     if candidate['binding_id']:
-        parameters.update(shot_id=shot['id'],binding_digest=candidate['binding_digest'])
+        parameters['binding_digest']=candidate['binding_digest']
     return parameters
 
 
@@ -189,7 +190,9 @@ async def _video(pid,rid,token,snapshot,node,data):
         else: intent_id=intent['id']
         from ..p3.ningke import normalize
         frozen={'mode':snapshot['mode'],'project_revision':snapshot['project_revision'],
-                'shot_version_id':candidate['shot_version_id'],'parameters':parameters,'binding':None}
+                'shot_version_id':candidate['shot_version_id'],'parameters':parameters,'binding':None,
+                'source_shot':{'shot_id':candidate['shot_id'],'shot_version_id':candidate['shot_version_id'],
+                               'project_revision':snapshot['project_revision']}}
         if snapshot['mode']=='real':
             by_asset={r['asset_id']:r for r in candidate['references']}
             images=[f'asset://{aid}/{by_asset[aid]["sha256"]}' for aid in parameters['image_asset_ids']]

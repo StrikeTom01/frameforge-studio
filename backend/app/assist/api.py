@@ -1,9 +1,20 @@
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Request
 from ..p3.connection import require_local
 from . import catalog, service
 from .domain import DraftCreate, DraftApply, Purpose, QuickCreate, DocumentSave
 
 router = APIRouter()
+
+
+@router.get('/quick-projects/requests/{request_id}')
+def quick_project_receipt(request_id: str, request: Request):
+    require_local(request)
+    from ..main import database, detailed
+    with database() as db:
+        row = db.execute('SELECT project_id FROM quick_project_requests WHERE request_id=?', (request_id,)).fetchone()
+        if row is None:
+            raise HTTPException(404, '尚未找到该创作请求')
+        return detailed(db, row['project_id'])
 
 
 @router.post('/quick-projects', status_code=201)

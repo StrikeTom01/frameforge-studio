@@ -35,6 +35,7 @@ def issue_quote(project_id, revision, parameters, price):
         raise HTTPException(429, '待确认估价过多，请稍后重试')
     ticket = secrets.token_urlsafe(24)
     quotes[ticket] = dict(project_id=project_id, revision=revision, parameters=normalize(parameters),
+                          shot_id=parameters.get('shot_id'),
                           binding_digest=parameters.get('binding_digest'),
                           credential_id=credential_id(), expires_at=timestamp + 300, **price)
     return dict(quote_id=ticket, expires_in_seconds=300, **price)
@@ -45,6 +46,7 @@ def validate_quote(ticket, project_id, revision, parameters, confirmed, maximum)
     if not confirmed or not item or item['expires_at'] < time.time():
         raise HTTPException(409, '请先获取实时估价，再确认本次费用')
     if (item['project_id'] != project_id or item['revision'] != revision
+            or item.get('shot_id') != parameters.get('shot_id')
             or item.get('binding_digest') != parameters.get('binding_digest')
             or item['parameters'] != normalize(parameters) or item['credential_id'] != credential_id()):
         raise HTTPException(409, '项目、参数或连接已变化，请重新估价')

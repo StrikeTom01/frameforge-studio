@@ -1,7 +1,9 @@
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from '@playwright/test';
 
-const evidence = new URL('../docs/canvas-plan-20261121/evidence/', import.meta.url);
+const evidence = new URL('../docs/production-20261202/evidence/', import.meta.url);
+const python = process.env.FRAMEFORGE_QA_PYTHON ?? fileURLToPath(new URL(
+  process.platform === 'win32' ? '../.venv/Scripts/python.exe' : '../.venv/bin/python', import.meta.url));
 export default defineConfig({
   testDir: './e2e', testMatch: 'canvas-acceptance.spec.ts', workers: 1, retries: 0,
   timeout: 30000, expect: { timeout: 7000 },
@@ -13,9 +15,9 @@ export default defineConfig({
     trace: 'on', screenshot: 'only-on-failure', reducedMotion: 'reduce',
   },
   webServer: [
-    { command: `"${fileURLToPath(new URL('../.venv/Scripts/python.exe', import.meta.url))}" -B "${fileURLToPath(new URL('qa-server.py', evidence))}"`,
+    { command: `"${python}" -B "${fileURLToPath(new URL('../tools/qa_canvas_server.py', import.meta.url))}"`,
       url: 'http://127.0.0.1:8791/api/qa-isolation', reuseExistingServer: false, timeout: 30000 },
-    { command: 'node node_modules/vite/bin/vite.js --config ../docs/canvas-plan-20261121/evidence/qa-vite.config.mjs --configLoader native --host 127.0.0.1 --port 5184 --strictPort',
+    { command: 'node node_modules/vite/bin/vite.js --config vite.qa.config.mjs --configLoader native --host 127.0.0.1 --port 5184 --strictPort',
       url: 'http://127.0.0.1:5184', reuseExistingServer: false, timeout: 30000 },
   ],
 });

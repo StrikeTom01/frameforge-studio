@@ -1,0 +1,72 @@
+[
+  {
+    "file": "A-front.png",
+    "identity": "A",
+    "view": "front",
+    "sha256": "a5f6eec96a0d7ec224fa56338afec5d95ae88c22675815e1ee277e7077018db9",
+    "size_bytes": 6219,
+    "width": 512,
+    "height": 512
+  },
+  {
+    "file": "A-side.png",
+    "identity": "A",
+    "view": "side",
+    "sha256": "1c43e187e9b53fd53c6912c7fc5155de7e1e97217fb83afdab03e8704585d3ec",
+    "size_bytes": 6623,
+    "width": 512,
+    "height": 512
+  },
+  {
+    "file": "A-back.png",
+    "identity": "A",
+    "view": "back",
+    "sha256": "dc975cea1f8e6adf777f0fb92c836c7c4c1baa05a53c82cb52757eac96a85607",
+    "size_bytes": 7560,
+    "width": 512,
+    "height": 512
+  },
+  {
+    "file": "B-front.png",
+    "identity": "B",
+    "view": "front",
+    "sha256": "b1f9e62a7c2739405fe78d25e0eb304042e5ee2f8f5c57413b876e22e1e1e500",
+    "size_bytes": 7762,
+    "width": 512,
+    "height": 512
+  },
+  {
+    "file": "B-side.png",
+    "identity": "B",
+    "view": "side",
+    "sha256": "33f9358e91ba6bb409c9ff22ff951bfea1bb4f98b184d3370aca8352ee533a4f",
+    "size_bytes": 8150,
+    "width": 512,
+    "height": 512
+  },
+  {
+    "file": "B-back.png",
+    "identity": "B",
+    "view": "back",
+    "sha256": "cdac93d62361a8baad0ac39740ea7766e0df964685e365b9deab9fc9851e4b3d",
+    "size_bytes": 8882,
+    "width": 512,
+    "height": 512
+  },
+  {
+    "file": "scene-room.png",
+    "scene": "room",
+    "sha256": "36ffb901d401690cd7fafc68010f1f29ffd13969f24d3d50a3dce030a7f81829",
+    "size_bytes": 3654,
+    "width": 512,
+    "height": 512
+  },
+  {
+    "file": "scene-garden.png",
+    "scene": "garden",
+    "sha256": "b2c50c39fbd7080dacd404968edcaf8c9fb08745a49a790c656eaee3dcbea4d8",
+    "size_bytes": 3825,
+    "width": 512,
+    "height": 512
+  }
+]
